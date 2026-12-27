@@ -1,0 +1,10 @@
+/*-- scss:rules --*/
+
+/* Chapter 3: only the visible (active) chart takes clicks */
+#ch3-scrolly .sticky-col * {
+  pointer-events: none;
+}
+#ch3-scrolly .sticky-col .cr-active,
+#ch3-scrolly .sticky-col .cr-active * {
+  pointer-events: auto;
+}

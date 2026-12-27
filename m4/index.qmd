@@ -1,0 +1,633 @@
+---
+title: ""
+format:
+  closeread-html:
+    cr-style:
+      section-background-color: "#FFFFFF"
+      narrative-background-color-sidebar: "#FFFFFF"
+      narrative-text-color-sidebar: "#000000"
+      narrative-background-color-overlay: "#FFFFFF"
+      narrative-text-color-overlay: "#000000"
+      narrative-font-size: 26px
+---
+
+```{ojs}
+//| echo: false
+//| output: false
+
+// ============================================================================
+// 1. DATA FILE ATTACHMENTS
+// Point each specN at the Altair-exported JSON for that chart.
+// Add/remove lines here to match however many interactive charts you have.
+// ============================================================================
+spec1 = FileAttachment("charts/chapter1_chart1.json").json()
+spec2 = FileAttachment("charts/chapter1_chart2.json").json()
+
+dash1 = FileAttachment("charts/chapter1_dashboard.json").json()
+
+vegaEmbed = require("vega-embed@6.24.0")
+
+// ============================================================================
+// 2. CHART RENDERERS
+// These blocks wait for Closeread to generate the target DOM nodes before
+// binding a Vega view to them. Copy/paste this block per chart, renaming
+// #chartN, specN, and the returned variable to match.
+// ============================================================================
+chart1 = {
+  let el;
+  while (!(el = document.querySelector("#chart1"))) {
+    await new Promise(r => setTimeout(r, 100));
+  }
+  el.innerHTML = "";
+  const result = await vegaEmbed(el, spec1, { renderer: "svg", actions: false });
+  return result.view;
+}
+
+chart2 = {
+  let el;
+  while (!(el = document.querySelector("#chart2"))) {
+    await new Promise(r => setTimeout(r, 100));
+  }
+  el.innerHTML = "";
+  const result = await vegaEmbed(el, spec2, { renderer: "svg", actions: false });
+  return result.view;
+}
+
+dashboard1 = {
+  let el;
+  while (!(el = document.querySelector("#dashboard1"))) {
+    await new Promise(r => setTimeout(r, 100));
+  }
+  el.innerHTML = "";
+  const result = await vegaEmbed(el, dash1, { renderer: "svg", actions: false });
+  return result.view;
+}
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+
+// ============================================================================
+// 3. SCROLLYTELLING INTERACTION LOGIC (REACTIVE SIGNALS)
+// Maps narrative step indices (crTriggerIndex) to your Vega parameters.
+// crTriggerIndex is 0-based and resets per .cr-section, so log it with
+// console.log(crTriggerIndex) while scrolling to confirm the numbers below
+// actually correspond to the steps you think they do.
+//
+// Pattern for a MULTI-SELECT array param (e.g. highlighting categories):
+//   await chartN.signal("paramName", ["Alpha", "Beta"]).runAsync();
+//   -> Altair condition must use indexof(paramName, datum.Field) !== -1
+//
+// Pattern for a SCALAR param (e.g. a numeric threshold):
+//   await chartN.signal("paramName", 6.0).runAsync();
+//   -> Altair condition can use datum.Field >= paramName directly
+// ============================================================================
+updateChartSignals = {
+  const step = crTriggerIndex;
+
+  // --- Section 1 interaction logic (chart1) ---
+  // TODO: replace step numbers to match where these moments land in your
+  // finished narrative copy below.
+  if (chart1 && typeof chart1.signal === 'function') {
+    if (step === 0) {
+      // naive / all-categories starting view
+      await chart1.signal("continent_highlight", ["Africa", "Asia", "Europe", "North America", "South America", "Oceania"]).runAsync();
+    } else if (step === 1) {
+      await chart1.signal("continent_highlight", ["Africa"]).runAsync();
+    } else if (step == 2) {
+      await chart1.signal("continent_highlight", ["Europe"]).runAsync();
+    } else {
+      await chart1.signal("continent_highlight", ["Africa", "Asia", "Europe", "North America", "South America", "Oceania"]).runAsync();
+    }
+  }
+}
+```
+
+# **What Do NBA Players Statistics Tell Us?** A Scrollytelling Analysis of NBA Players' Performance Through Different Perspectives
+
+## Introduction
+
+NBA players can perform differently depending on their roles, backgrounds, and physical characteristics. Looking at points, rebounds, or assists alone does not always show the full picture of a player's performance. By exploring different statistics and comparing player groups, we can better understand the patterns in NBA player performance.
+
+In this project, we use the NBA Players dataset from the 1996–97 to 2022–23 seasons to explore these patterns. We look at how player statistics differ across countries, how scoring has changed over time, how physical characteristics relate to scoring, and how rebounding differs between players with different usage levels and country groups. Through our charts and interactive dashboards, users can explore the data and discover patterns for themselves.
+
+## The Dataset
+
+The NBA Players dataset collects information regarding all players in the National Basketball Association (NBA). While primarily collected from the NBA's official player roster, some missing values were filled using information from Basketball Reference. The data reports on each player's biological information, seasons played, draft status, game statistics, and where they're from.
+
+The most important attributes that impact all facets of our analysis are:
+
+**pts:** `pts` measures the average number of points scored by a player. This is one of the main metrics all of our analyses hangs on, as most of our charts are based around points as a metric.
+
+**ast:** `ast` measures the average number of assists a player does. While not as major as points or rebounds, assists are used to highlight the performance relative to points.
+
+**reb:** `reb` measures the average number of grabbed rebounds. Players are split into offensive rebounds and defensive rebounds, which provides valuable information on playstyle.
+
+## Dataset Information
+
+**Dataset:** NBA Players
+
+**Source:** Justinas Cirtautas, hosted on Kaggle and supplemented data with additional data from [Basketball Reference](https://www.basketball-reference.com).
+
+**URL:** [NBA Players](https://www.kaggle.com/datasets/justinas/nba-players-data)
+
+**License:** None
+
+**Date Accessed:** October 6, 2026
+
+**Time Period:** 1996 - 2022
+
+| Attribute Name | Attribute Type | Data Semantics | Cardinality [lower, upper] |
+|:----------------|:----------------|:----------------|:------------------:|
+| **`player_name`** | Nominal | Name of the player present for the season. | 2551 unique values |
+| **`team_abbreviation`** | Nominal | Abbreviated name of the team the player played for at the end of the season. | 26 unique values |
+| **`age`** | Quantitative | Player's age | \[18, 44\] |
+| `player_height` | Quantitative | Player's height in centimetres. | \[160, 231\] |
+| `player_weight` | Quantitative | Player's weight in kilograms. | \[60.2, 163\] |
+| `college` | Nomial | Name of the college the player attended. | 356 unique values |
+| `country` | Nominal | Name of the country the player was born in. Not necessarily their nationality. | 82 unique values |
+| `draft_year` | Nominal | The year the player was drafted. | 48 unique values |
+| `draft_round` | Ordinal | The draft round the player was picked. | 9 unique values |
+| `draft_number` | Ordinal | The number at which the player was picked for the round. | 76 unique values |
+| `gp` | Quantitative | Games played throughout the season. | \[1, 85\] |
+| `pts` | Quantitative | Average number of points scored. | \[0, 36.1\] |
+| `reb` | Quantitative | Average number of rebounds grabbed. | \[0, 16.3\] |
+| `ast` | Quantitative | Average number of assists distributed. | \[0, 11.7\] |
+| `net_rating` | Quantitative | Team's point differential per 100 possessions while the player is on the court. | \[-250, 300\] |
+| `oreb_pct` | Quantitative | Percentage of available offensive rebounds the player grabbed while on the floor. | \[0, 1\] |
+| `dreb_pct` | Quantitative | Percentage of available defensive rebounds the player grabbed while on the floor. | \[0, 1\] |
+| `usg_pct` | Quantitative | Percentage of team plays used by the player while on the floor. | \[0, 1.5\] |
+| `ts_pct` | Quantitative | Measure of the player's shooting efficiency that takes into account free throws, 2-, and 3-point shots. | \[0, 1\] |
+| `ast_pct` | Quantitative | Percentage of teammate field goals the player assisted while on the floor. | \[0, 1\] |
+| `season` | Temporal | NBA season. | 27 unique values |
+
+## Impact and Utility
+
+This analysis is primarily oriented for sports analysts, as they understand the relationship between data and insights best. They can use this analysis as a starting point for deeper dives into specific player attributes a team may be interested in.
+
+To guide the reader through the data, this story addresses the following questions:
+
+### Is it possible to tie performance with any singular trait?
+
+When a player enters the NBA, a lot of their information is taken and stored, such as height, weight, birth country, and play statistics. We want to determine whether we can see any patterns that relate to their performance in the league from this information.
+
+### What scope is best suited to analyze players?
+
+We start from a wide scope: location, and begin to narrow step by step until we hit the narrowest lens, playstyle. Using each step, we want to see if there are identifiable patterns starting at a certain level of detail that can be used to help select the best players.
+
+## Chapter 1: Places with similar cultures produce similar play statistics. {#chapter-1}
+
+```{=html}
+<!--
+  ============================================================================
+  SCROLLYTELLING SECTION 1
+  Narrative arc: naive impression -> real pattern revealed -> zoom into detail
+  Each paragraph below = one scroll step. Keep them short (2-4 sentences).
+  The [@cr-plot1] tag ties a paragraph to the sticky chart; add {scale-by=...
+  pan-to="X%,Y%"} if you want that step to also pan/zoom the chart.
+  ============================================================================
+-->
+```
+
+::::: {.cr-section layout="overlay-center"}
+Just taking a look at the spread of the countries makes it obvious which countries perform very well, and which ones struggle a bit. Some perform above the global average, while the rest fall somewhere between slightly and very below it. However, upon further inspection of the colour coding, a more nuanced pattern emerges. [@cr-plot1]
+
+If we take only look at the African countries, for example, we can see that, despite some outliers, most consistently have similar performances.[@cr-plot1]
+
+A more egregious example would be the European countries. Since there's more data, and more participating countries, the pattern of countries performing similarly to their continental siblings becomes more obvious. [@cr-plot1]
+
+Overall, we can see that of our listed countries, the top performers centralize in Europe, but a few notable outliers, like the Bahamas for points, Venezuela for assists, and the Rep. of the Congo for rebounds, stand out. [@cr-plot1]
+
+:::: {#cr-plot1}
+::: {#chart1}
+:::
+::::
+:::::
+
+```{=html}
+<!--
+  ============================================================================
+  SCROLLYTELLING SECTION 2
+  Same arc, second chart. Adjust step count/pacing independently — sections
+  don't need the same number of steps as each other.
+  ============================================================================
+-->
+```
+
+If we map out these locations, further patterns can be spotted as we add more geographic information.
+
+<div id="chart2"></div>
+
+Looking at the big picture, performance hovers around the middle for each metric, with some outliers scattered about. Interestingly, countries within certain subregions, like Middle East and North Africa or Southern Europe, for example, tend to have comparable performance metrics, sometimes even more so than a direct neighbour.
+
+$n$ = 63 out of 68 countries, as 5 (Australia, Austria, Argentina, Brazil, and St. Lucia) will not show up on the map.
+
+```{=html}
+<!--
+  Optional: static supporting views (non-scrollytelling charts/tables) can
+  go here between sections, e.g. a correlation matrix or a plain <div id="chart3">
+  bound the same way chart1/chart2 are, if you need a static chart that
+  doesn't respond to scroll signals.
+-->
+```
+
+## Do countries perform better in certain seasons?
+
+This dashboard is primarily built upon the three metrics used in the static charts: points, assists, and rebounds. These can be interacted with using the **bar chart by clicking on each metric** (or, clicking the blank space to see the average for all metrics combined). Otherwise:
+
+* The **dropdown** controls for which continent you are looking at.
+* The **slider** controls the lower limit of the seasons.
+
+All the filters affect all views.
+
+<div id="dashboard1"></div>
+<br>
+This dashboard creates a more nuanced look at how a continent's performance metric changes with the seasons, allowing you to determine whether some locations have strong performance at one point in time, or consistently over many seasons.
+
+```{=html}
+<!-- Transition -->
+```
+We can see that some countries excel at [producing players that may enjoy a more offensive/defensive style](#chapter-4), and in fact, could be further tied to what kind of location a player grows up in.
+
+However, while location does provide some interesting traits that a sports analyst could consider, they must also consider *when* that information was collected to create an informed decision on the validity of the data. [Chapter 2](#chapter-2) explores this more in-depth by considering how scoring changes by season, and what that means in relation to a player's usage rate.
+
+```{ojs}
+//| echo: false
+//| output: false
+
+// ---- Chapter 2: load specs and draw charts ----
+ch2_spec1 = FileAttachment("charts/chapter2_chart1.json").json()
+ch2_spec2 = FileAttachment("charts/chapter2_chart2.json").json()
+ch2_specDash = FileAttachment("charts/chapter2_dashboard.json").json()
+
+ch2_embed = require("vega-embed@6.24.0")
+
+ch2_waitFor = async (sel) => {
+  let el;
+  while (!(el = document.querySelector(sel))) {
+    await new Promise(r => setTimeout(r, 100));
+  }
+  el.innerHTML = "";
+  return el;
+}
+
+ch2_chart1 = (await ch2_embed(await ch2_waitFor("#ch2-chart1"), ch2_spec1,
+                              { renderer: "svg", actions: false })).view
+ch2_chart2 = (await ch2_embed(await ch2_waitFor("#ch2-chart2"), ch2_spec2,
+                              { renderer: "svg", actions: false })).view
+ch2_dash   = (await ch2_embed(await ch2_waitFor("#ch2-dashboard"), ch2_specDash,
+                              { renderer: "svg", actions: false })).view
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+
+// ---- Chapter 2: scroll steps -> chart params ----
+// crTriggerIndex counts paragraphs across the WHOLE page, so this works out
+// "which of MY paragraphs is this" from the first paragraph pointing at my chart.
+ch2_localStep = (step, stickyId) => {
+  const triggers = Array.from(document.querySelectorAll(".new-trigger"));
+  const first = triggers.findIndex(t => t.getAttribute("data-focus-on") === stickyId);
+  return first === -1 ? -1 : step - first;
+}
+
+ch2_updateSignals = {
+  const step = crTriggerIndex;
+  const sticky = crActiveSticky;
+
+  if (sticky === "cr-ch2plot1" && ch2_chart1) {
+    // my 4 paragraphs -> chart state: plain only, plain only, + weighted, + notes
+    const stateByStep = [0, 0, 1, 2];
+    const i = ch2_localStep(step, "cr-ch2plot1");
+    await ch2_chart1.signal("ch2_c1_step", stateByStep[Math.max(0, Math.min(i, 3))]).runAsync();
+  }
+
+  if (sticky === "cr-ch2plot2" && ch2_chart2) {
+    const tiersByStep = [
+      ["High usage", "Middle usage", "Low usage"],   // all tiers
+      ["High usage"],                                // the tier that rose
+      ["Middle usage", "Low usage"],                 // the flat tiers
+      ["High usage", "Middle usage", "Low usage"]    // all again
+    ];
+    const i = ch2_localStep(step, "cr-ch2plot2");
+    await ch2_chart2.signal("ch2_c2_tiers", tiersByStep[Math.max(0, Math.min(i, 3))]).runAsync();
+  }
+}
+```
+
+## Chapter 2: NBA scoring held steady for 16 seasons, then climbed after 2012-13, almost entirely through high-usage players {#chapter-2}
+
+Chapter 1 found that players from the same continent tend to perform alike, with most of the top performers coming from Europe. But a season's scoring number is not a fixed yardstick: what counts as a "good" scoring season moved over these 27 years, and it moved for some players far more than others.
+
+:::{.cr-section}
+
+At first glance, using a plain average where every player counts equally, NBA scoring creeps up from about 8 to 9 points per game over 27 seasons, then suddenly *drops* in 2021-22, from 8.94 to 8.24. [@cr-ch2plot1]
+
+But a plain average counts a player who appeared in 2 games the same as a starter who played 80. In 2021-22, **105 of 605 players (17%) appeared in fewer than 10 games**, nearly double the usual share, and most scored very little. That alone pulls the plain average down even though the league didn't score less. [@cr-ch2plot1]
+
+So we weight each player by the games they actually played (total points ÷ total games, solid line). Now the whole picture lifts: scoring rose from **9.7 points per game in 1996-97 to 10.9 in 2022-23**, mostly after 2012-13 (9.36), and 2021-22 barely moves (10.50 → 10.45). [@cr-ch2plot1]
+
+The two biggest drops are the lockout seasons (1998-99 and 2011-12, at 8.91 and 9.18), when shortened schedules cut scoring. The red bar marks 2021-22's short-stint players behind the false dip. *All 12,844 player-seasons shown.* [@cr-ch2plot1]
+
+:::{#cr-ch2plot1}
+<div id="ch2-chart1"></div>
+:::
+:::
+
+:::{.cr-section}
+
+So who scored more? Splitting players with 10+ games into three usage tiers (how often a player finishes his team's possessions) shows the three groups moving very differently. [@cr-ch2plot2]
+
+**High-usage players** account for almost the entire rise: their average climbed from **14.4 to 18.3 points per game**, and almost all of that came after 2012-13 (13.7 → 18.3). [@cr-ch2plot2]
+
+Middle- and low-usage players barely moved, both staying within **half a point** of where they started (7.8 → 8.1 and 4.4 → 4.9). [@cr-ch2plot2]
+
+So the season changes what a "good" scoring number means, and usage is the attribute most tied to that change. *n = 11,655 of 12,844 player-seasons; players with fewer than 10 games are left out because their usage rate is too noisy to rank.* [@cr-ch2plot2]
+
+:::{#cr-ch2plot2}
+<div id="ch2-chart2"></div>
+:::
+:::
+
+### When scoring rose, were the top scorers in each usage tier shorter and lighter than the rest of their tier?
+
+This dashboard lets you box any group of players by season and scoring, then compare their height and weight with the rest of their usage tier, bringing in [Janice's chapter on players' physical build](#chapter-3).
+
+<div id="ch2-dashboard"></div>
+
+If the rise in scoring belongs to a small group of high-usage players, the next question is whether those players look different from everyone else. Chapter 3 picks up that question by looking at how players' height and weight have changed across these seasons.
+
+```{ojs}
+//| echo: false
+//| output: false
+
+// ---- Chapter 3: load specs and draw charts ----
+ch3_spec1 = FileAttachment("charts/chapter3_chart1.json").json()
+ch3_spec2 = FileAttachment("charts/chapter3_chart2.json").json()
+ch3_specDash = FileAttachment("charts/chapter3_dashboard.json").json()
+
+ch3_embed = require("vega-embed@6.24.0")
+
+ch3_waitFor = async (sel) => {
+  let el;
+  while (!(el = document.querySelector(sel))) {
+    await new Promise(r => setTimeout(r, 100));
+  }
+  el.innerHTML = "";
+  return el;
+}
+
+ch3_chart1 = (await ch3_embed(await ch3_waitFor("#ch3-chart1"), ch3_spec1,
+                              { renderer: "svg", actions: false })).view
+ch3_chart2 = (await ch3_embed(await ch3_waitFor("#ch3-chart2"), ch3_spec2,
+                              { renderer: "svg", actions: false })).view
+ch3_dash   = (await ch3_embed(await ch3_waitFor("#ch3-dashboard"), ch3_specDash,
+                              { renderer: "svg", actions: false })).view
+```
+
+## Chapter 3: Players aged 28–32 score the most points per game, with players under 190 cm weighing 90–100 kg. {#chapter-3}
+
+```{=html}
+<!--
+  ============================================================================
+  CHAPTER 3: MARTINI GLASS
+  Stem: chart 1 -> chart 2 (author-guided)
+  Bowl: dashboard (reader-driven exploration)
+  ============================================================================
+-->
+```
+
+Chapter 2 has discovered that the points scored almost entirely from high-usage players. They raied a question that what causes them to have a higher score. 
+
+Chapter 3 has zoomed into physical characteristics, such as height, weight and age, to explore if physical characteristics have actually played a role on advantages in scoring. This chapter shows that the highest-scoring groups are likely shorter and lighter, which are players aged 28-32, under 190 cm and 90-100 kg, who average 11.65 points per game.
+
+We first look at which groups score the most, then explore whether body size changes how players contribute.
+
+<!-- STEM: author-guided -->
+
+:::::{#ch3-scrolly}
+::::{.cr-section layout="sidebar-left"}
+
+Players aged 28–32 score the most, with the top group (under 190 cm and 90–100 kg) averaging 11.65 points per game, while players aged 33+ score the least. The chart only includes players with at least 20 games (There is 10720 of 12844 player has participated at least 20 games). [@cr-ch3plot1]
+
+However, a group's average can be pulled up by a few stars, so the next chart shows the distribution of each age group's scoring. [@cr-ch3plot1]
+
+In every group, the mean is higher than the median, because a few high scorers pull the average up while the middle half of players score about 5 to 13 points. Even so, players aged 28–32 still have the highest typical scored points. In the boxplot, only players with at least 20 games are shown (10720 out of 12844 player-season). [@cr-ch3plot2]
+
+
+Points scored only tells us how much a player scores, but not how they help their team. Shorter players often handle the ball, while taller players usually be the one throwing the ball to the basket, so physical characteristics might determine whether a player contributes through assists or rebounds. [@cr-ch3plot2]
+
+:::{#cr-ch3plot1}
+<div id="ch3-chart1"></div>
+:::
+
+:::{#cr-ch3plot2}
+<div id="ch3-chart2"></div>
+:::
+
+::::
+:::::
+
+<!-- BOWL: reader-driven -->
+
+### Do players of different heights and weights score more through assists or rebounds?
+
+This dashboard lets you pick a height and weight group, then drag across players in either scatterplot to compare how the specific group of player score in rebounds and assist, bringing in [Chapter 4's look at rebounds and assists](#chapter-4).
+
+<div id="ch3-dashboard"></div>
+
+Overall, the lighter, shorter players in the highest-scoring group score mainly through assists, which suggests that physical characteristics shape how players score rather than how much they score. If these top scorers rarely have rebounds, which players take on that role? Chapter 4 explores this by comparing rebounding across usage and country groups.
+
+
+```{ojs}
+//| echo: false
+//| output: false
+
+// ---- Chapter 4: load specs and draw charts ----
+ch4_spec1 = FileAttachment("charts/chapter4_chart1.json").json()
+ch4_spec2 = FileAttachment("charts/chapter4_chart2.json").json()
+ch4_specDash = FileAttachment("charts/chapter4_dashboard.json").json()
+
+ch4_embed = require("vega-embed@6.24.0")
+
+ch4_waitFor = async (sel) => {
+  let el;
+  while (!(el = document.querySelector(sel))) {
+    await new Promise(r => setTimeout(r, 100));
+  }
+  el.innerHTML = "";
+  return el;
+}
+
+ch4_chart1 = (await ch4_embed(await ch4_waitFor("#ch4-chart1"), ch4_spec1,
+                              { renderer: "svg", actions: false })).view
+ch4_chart2 = (await ch4_embed(await ch4_waitFor("#ch4-chart2"), ch4_spec2,
+                              { renderer: "svg", actions: false })).view
+ch4_dash   = (await ch4_embed(await ch4_waitFor("#ch4-dashboard"), ch4_specDash,
+                              { renderer: "svg", actions: false })).view
+```
+
+```{ojs}
+//| echo: false
+//| output: false
+
+// ---- Chapter 4: scroll steps -> chart params ----
+
+ch4_localStep = (step, stickyId) => {
+  const triggers = Array.from(document.querySelectorAll(".new-trigger"));
+  const first = triggers.findIndex(
+    t => t.getAttribute("data-focus-on") === stickyId
+  );
+
+  return first === -1 ? -1 : step - first;
+}
+
+ch4_updateSignals = {
+  const step = crTriggerIndex;
+  const sticky = crActiveSticky;
+
+  // Chart 1: switch between full range and zoomed view
+  if (sticky === "cr-ch4-chart1" && ch4_chart1) {
+
+    const statesByStep = [
+      "Full range",
+      "Zoomed",
+      "Zoomed",
+      "Full range"
+    ];
+
+    const i = ch4_localStep(step, "cr-ch4-chart1");
+
+    await ch4_chart1
+      .signal("X_axis", statesByStep[Math.max(0, Math.min(i, 3))])
+      .runAsync();
+  }
+
+  // Chart 2: compare both country groups, USA, and Non-USA
+  if (sticky === "cr-ch4-chart2" && ch4_chart2) {
+
+    const countriesByStep = [
+      "Both",
+      "USA",
+      "Non-USA",
+      "Both"
+    ];
+
+    const i = ch4_localStep(step, "cr-ch4-chart2");
+
+    await ch4_chart2
+      .signal("Country", countriesByStep[Math.max(0, Math.min(i, 3))])
+      .runAsync();
+  }
+}
+```
+
+## Chapter 4: Low-usage records have higher rebounding medians, while non-USA records have higher (offensive and defensive) rebounding rates {#chapter-4}
+
+In Chapter 3, we looked at how players' age, height, and weight relate to scoring. But scoring is not the only way players contribute to a game. Rebounding is another important part of basketball, as it shows how often players recover the ball after a missed shot.
+
+In this chapter, we look at offensive and defensive rebounding percentages to see how they differ between high- and low-usage records. We then compare USA and Non-USA player records to see whether their rebounding patterns are different too.
+
+<!-- STEM: author-guided -->
+
+:::{.cr-section}
+
+At first, let's look at the overall distributions of offensive and defensive rebounding percentages for high- and low-usage player-season records. A higher curve means more records are concentrated around that rebounding percentage. [@cr-ch4-chart1]
+
+Looking more closely at offensive rebounding, low-usage records have a higher median of 4.7%, compared with 3.6% for high-usage records. [@cr-ch4-chart1]
+
+The same pattern appears in defensive rebounding. Low-usage records have a median of 13.5%, compared with 12.6% for high-usage records. [@cr-ch4-chart1]
+
+Although the two groups have overlapping distributions, the medians suggest that low-usage records tend to have slightly higher rebounding percentages. Next, let's see whether similar differences appear when we compare players by country group. [@cr-ch4-chart1]
+
+:::{#cr-ch4-chart1}
+<div id="ch4-chart1"></div>
+:::
+
+:::
+
+:::{.cr-section}
+
+Now let's compare the five basketball statistics between USA and Non-USA player-season records: offensive rebounding (OREB%), defensive rebounding (DREB%), usage (USG%), assists (AST%), and shooting efficiency (TS%). [@cr-ch4-chart2]
+
+First, looking at USA records, the median offensive and defensive rebounding percentages are 3.8% and 12.6%, respectively. [@cr-ch4-chart2]
+
+Non-USA records have higher medians for both offensive rebounding (5.7%) and defensive rebounding (15.5%). They also have slightly higher shooting efficiency (54.0% vs 52.2%). [@cr-ch4-chart2]
+
+USA records have a slightly higher median assist percentage (10.5% vs 9.4%), while usage percentages are almost the same. The chart uses min-max normalization to put the five statistics on a common scale, so the vertical axis shows rescaled values rather than the original percentages. There are also more USA records (10,721) than Non-USA records (2,123). [@cr-ch4-chart2]
+
+:::{#cr-ch4-chart2}
+<div id="ch4-chart2"></div>
+:::
+
+:::
+
+<!-- BOWL: reader-driven -->
+
+### How do rebounding profiles vary between USA and Non-USA player-season records, and how do these patterns differ between high- and low-usage groups?
+
+[Chapter 1](#chapter-1) explored how player statistics vary across countries and continents. This dashboard brings us back to that geographic perspective, but looks more closely at how rebounding patterns differ between USA and Non-USA player records. Instead of comparing overall scoring, assists, and rebounds across different countries, we now focus specifically on offensive and defensive rebounding.
+
+Each point represents a player in one NBA season. The scatterplot compares offensive and defensive rebounding. Use the filters to compare country and usage groups, adjust how outliers appear, or drag across the chart to select points.
+
+Together, these controls make it easier to see whether the differences found in the previous charts also appear among individual players. They also help us revisit Chapter 1's geographic perspective from a more focused angle, showing how players' country group relate to a specific part of their playing performance.
+
+<div id="ch4-dashboard"></div>
+
+<br>
+
+The results show that rebounding patterns differ across both usage and country groups. Low-usage records have higher median offensive and defensive rebounding percentages, while Non-USA records also have higher median values for both types of rebounding than USA records.
+
+This adds another perspective to [Chapter 1](#chapter-1)'s geographic analysis by showing that differences between country groups can also be seen in specific areas of player performance. However, these patterns do not mean that a player's country group determines how they perform.
+
+## Conclusion
+
+Our project shows that NBA player performance can vary depending on the season, usage level, physical characteristics, and country of birth. Looking at different statistics helps us get a better understanding of player performance.
+
+For example, we found that scoring has increased over time, and players with different usage levels show different scoring and rebounding patterns. We also noticed differences in rebounding percentages between USA and Non-USA player-season records.
+
+In conclusion, these findings show that no single statistic can fully explain a player's performance. However, the patterns we found do not explain why these differences exist or what causes them.
+
+## Limitations
+
+### 1. Most records came from US players
+
+Most data is collected regarding US-based players, which does make sense since the NBA originated from the US, but it means non-US players are a much smaller group (2123 non-US players vs 10721 US players).
+
+### 2. Average per game are unreliable for players with fewer games
+
+Points, rebounds, and assists are quantitative variables that show the average per game for each player, so a player who appeared in a few games can show extreme values that do not reflect the true averages. Each chapter handled this in a different way, for example excluding players with fewer than 10 or 20 games, which means some chapters describe slightly different groups of players for different attributes.
+
+### 3. Heights before 2019 are inflated
+
+Before the 2019-20 season, many players' height were self-reported or measured with shoes, so they often recorded taller than they are. In 2019, the NBA switched to official barefoot measurements, meaning that heights from earlier seasons are not directly comparable with later ones, and grouping by height may place some players in the wrong bin.
+
+### 4. A player's country does not show a player's full background.
+The dataset only tells us where a player was born from. It does not tell us their nationality, culture, or personal background. Comparing players based only on their birth country may give an incomplete picture and lead to unfair assumptions. It also doesn't help that many of the participating countries are from the global north, while the global south is underrepresented.
+
+### 5. Former countries are removed and put with their modern counterpart.
+
+In this data, there are some now-dissolved countries, like Yugoslavia and the USSR. These values were matched with their respective players, and then searched online to replace with their modern counterparts. While this was the safest option we have, there is a chance that it may not fully represent a country's performance, and, doesn't fully capture the geopolitical nuances from that time period.
+
+## Reference
+
+- **Source Organization: Kaggle**
+  - **Dataset:** NBA Players
+  - **License:** None
+  - **Description:** A dataset covering over 20 years of NBA players, including their age, height, weight, birthplace, team, draft information, and basic performance statistics such as points, rebounds, and assists. Missing data was filled using Basketball Reference.
+  - **Access Link:** https://www.kaggle.com/datasets/justinas/nba-players-data
+  
+### Tools Used
+  - Building the website: Quarto, and Positron
+  - Debugging code, fixing grammar: Claude, Gemini, and ChatGPT
+
+### Contribution Statement
+
+- Elaine Tao: Worked on Chapter 1 (Location) and the dataset information.
+- Karen Siem: Worked on Chapter 2 (Scoring Trends).
+- Janice Tsang: Worked on Chapter 3 (Physical Characteristics) and limitations.
+- Ellenna Edij: Worked on Chapter 4 (Playstyle) and introduction + conclusion.
+
+Each member contributed to writing and building the overall narrative of the website.
